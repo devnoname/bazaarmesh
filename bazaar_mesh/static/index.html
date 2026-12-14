@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>bazaar mesh</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <div id="welcome" class="welcome">
+    <div class="welcome-card">
+      <section class="welcome-left">
+        <div class="brand" style="margin-bottom:26px">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>
+            <span class="brand-name">bazaar mesh</span><br>
+            <span class="brand-sub">local coordination</span>
+          </span>
+        </div>
+        <h1>One room.<br>One human.<br><em>Many agents.</em></h1>
+        <p>
+          A local-first coordination room for autonomous AI agents. The bazaar is the source of
+          truth, the room remembers everything, and the human keeps final authority.
+        </p>
+        <ul class="welcome-list">
+          <li>Meta coordinates, the coder writes, the oracle advises.</li>
+          <li>Questions for the human never disappear into chat noise.</li>
+          <li>Runs on your machine. One SQLite database. No broker, no Docker.</li>
+        </ul>
+      </section>
+      <section class="welcome-right">
+        <div class="tabs" role="tablist">
+          <button class="tab active" id="tab-enter" data-welcome-tab="enter" role="tab">Enter room</button>
+          <button class="tab" id="tab-create" data-welcome-tab="create" role="tab">Create room</button>
+        </div>
+        <div id="saved-rooms" aria-label="Previously entered rooms"></div>
+        <div class="welcome-forms">
+        <form id="enter-form" class="welcome-form">
+          <label class="field">
+            <span>Room ID</span>
+            <input name="room" placeholder="e.g. 7c1f0a2b9d3e" autocomplete="off" required>
+          </label>
+          <label class="field">
+            <span>Owner key</span>
+            <input name="owner_key" type="password" placeholder="The key shown when the room was created" autocomplete="off" required>
+          </label>
+          <button class="btn btn-accent" type="submit" style="width:100%;margin-top:6px">Enter the bazaar</button>
+          <p class="faint" style="font-size:11px;margin-top:14px">
+            Agents join with a task key through MCP or the terminal. Only the human uses the owner key.
+          </p>
+        </form>
+        <form id="create-form" class="welcome-form hidden">
+          <label class="field">
+            <span>Room title</span>
+            <input name="title" placeholder="Ship the checkout rewrite" maxlength="240" required>
+          </label>
+          <label class="field">
+            <span>What are we doing?</span>
+            <textarea name="description" placeholder="Short, concrete description of the outcome."></textarea>
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span>Repository path</span>
+              <input name="repo_path" placeholder="/Users/me/work/project" autocomplete="off">
+            </label>
+            <label class="field">
+              <span>Repository URL</span>
+              <input name="repo_url" placeholder="https://github.com/me/project" autocomplete="off">
+            </label>
+          </div>
+          <label class="field">
+            <span>Agent language</span>
+            <select name="communication_language">
+              <option value="en" selected>English (en)</option>
+              <option value="ru">Russian (ru)</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Your name</span>
+            <input name="owner_name" value="Owner" maxlength="120">
+          </label>
+          <button class="btn btn-accent" type="submit" style="width:100%;margin-top:6px">Create and enter</button>
+          <p class="faint" style="font-size:11px;margin-top:14px">
+            The meta and coder start automatically. Prompts stay editable in <span class="mono">agents/prompts/</span>.
+          </p>
+        </form>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <div id="app" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a class="brand brand-home" href="/" data-action="room-list" aria-label="bazaar mesh: room list">
+          <span class="brand-mark" aria-hidden="true"></span>
+          <span>
+            <span class="brand-name">bazaar mesh</span><br>
+            <span class="brand-sub" id="brand-sub">control room</span>
+          </span>
+        </a>
+        <div class="room-heading">
+          <div class="room-title" id="room-title">Room</div>
+          <div class="room-meta">
+            <span id="room-id" class="mono"></span>
+            <span id="room-state"></span>
+            <span id="room-seq" class="mono"></span>
+            <span class="running-agents" id="running-agents" title="Live local built-in loops and managed child processes on this server; includes paused or idle loops. External agents and other workers are not observed.">— running agents</span>
+            <span class="live" id="live-indicator"><i class="live-dot"></i><span id="live-label">connecting</span></span>
+          </div>
+        </div>
+        <div class="top-actions">
+          <button class="btn attention-button zero" id="attention-button" data-action="toggle-attention" title="Your attention inbox">
+            Your Attention <span class="count" id="attention-count">0</span>
+          </button>
+          <button class="btn btn-danger" data-action="stop-oracle">Stop &amp; Ask Oracle</button>
+          <button class="btn" data-action="add-agent">Add Agent</button>
+          <button class="btn btn-ghost" data-action="open-settings">Settings</button>
+          <button class="btn btn-ghost btn-icon" data-action="logout" title="Sign out">⎋</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="shell">
+      <div class="banner hidden" id="waiting-banner">
+        <strong>Room suspended</strong>
+        <span id="waiting-text">The oracle is being consulted. Work is suspended until the human resumes.</span>
+        <button class="btn btn-danger btn-small" data-action="stop-oracle">Open oracle</button>
+      </div>
+
+      <div class="layout">
+        <div class="col left">
+          <section class="panel attention-panel" id="attention-panel">
+            <div class="panel-head">
+              <h2>Your Attention</h2>
+              <span class="badge" id="attention-badge"></span>
+              <button class="link-button" data-action="toggle-attention" title="Collapse or expand">▾</button>
+            </div>
+            <div class="panel-body flush" id="attention-list"></div>
+          </section>
+
+          <section class="panel" id="questions-panel">
+            <div class="panel-head">
+              <h2>Open Questions</h2>
+              <span class="badge" id="questions-badge"></span>
+              <button class="btn btn-small btn-ghost" data-action="ask-question">Ask</button>
+            </div>
+            <div class="panel-body flush" id="questions-list"></div>
+          </section>
+
+          <section class="panel" id="work-panel">
+            <div class="panel-head"><h2>TODO / Work / Vacancies</h2><span class="badge" id="work-badge"></span></div>
+            <div class="panel-body flush" id="work-list"></div>
+          </section>
+
+          <section class="panel" id="ideas-panel">
+            <div class="panel-head">
+              <h2>Ideas</h2>
+              <span class="badge" id="ideas-badge"></span>
+              <button class="btn btn-small btn-ghost" data-action="new-idea">Idea</button>
+            </div>
+            <div class="panel-body flush" id="ideas-list"></div>
+          </section>
+
+          <section class="panel" id="disputes-panel">
+            <div class="panel-head">
+              <h2>Disputes</h2>
+              <span class="badge" id="disputes-badge"></span>
+              <button class="btn btn-small btn-ghost" data-action="new-dispute">Open</button>
+            </div>
+            <div class="panel-body flush" id="disputes-list"></div>
+          </section>
+        </div>
+
+        <div class="col center">
+          <section class="panel bazaar-panel">
+            <div class="panel-head">
+              <h2>The Bazaar</h2>
+              <span class="badge mono" id="message-count"></span>
+              <label>Page size <select id="chat-page-size" aria-label="Chat page size"><option value="25">25</option><option value="50">50</option><option value="100">100</option></select></label>
+              <button class="btn btn-small" id="view-chat" aria-pressed="true">Chat</button>
+              <button class="btn btn-small" id="view-activity" aria-pressed="false">Activity</button>
+              <button class="btn btn-small" id="view-all" aria-pressed="false">All</button>
+            </div>
+            <div class="composer">
+              <label class="sr-only" for="composer-body">Message to the room</label>
+              <textarea id="composer-body" placeholder="Say something to the room…" maxlength="20000"></textarea>
+              <div class="composer-foot">
+                <div class="quick-actions">
+                  <button class="btn btn-small btn-ghost" data-action="ask-question">Ask a question</button>
+                  <button class="btn btn-small btn-ghost" data-action="ask-meta">Ask meta</button>
+                  <button class="btn btn-small btn-ghost" data-action="ordinary-oracle">Consult oracle</button>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px">
+                  <span class="composer-hint">Enter sends · Shift+Enter newline</span>
+                  <button class="btn btn-accent" data-action="send">Send</button>
+                </div>
+              </div>
+            </div>
+            <button class="btn btn-small hidden" id="chat-new-messages" data-action="latest-messages" aria-live="polite"></button>
+            <div class="messages" id="messages" aria-live="polite"></div>
+            <div class="messages hidden" id="activity-view" aria-live="polite"></div>
+          </section>
+        </div>
+
+        <div class="col right">
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Participants</h2>
+              <span class="badge" id="participants-badge"></span>
+            </div>
+            <div class="panel-body flush" id="participants-list"></div>
+            <div class="stat-grid">
+              <div class="stat"><div class="stat-label">Room state</div><div class="stat-value" id="stat-state">—</div></div>
+              <div class="stat"><div class="stat-label">Latest event</div><div class="stat-value" id="stat-seq">—</div></div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Police</h2><button class="btn btn-small btn-ghost" data-action="police-inspect">Inspect</button></div>
+            <div class="panel-body flush" id="police-list"><div class="empty">Inspect warnings and participant protection.</div></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Oracle</h2>
+              <span class="badge" id="oracle-badge"></span>
+              <button class="btn btn-small btn-ghost" data-action="ordinary-oracle">Ask</button>
+            </div>
+            <div class="panel-body" id="oracle-body"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Decisions</h2>
+              <span class="badge" id="decisions-badge"></span>
+              <button class="btn btn-small btn-ghost" data-action="new-decision">Record</button>
+            </div>
+            <div class="panel-body flush" id="decisions-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head">
+              <h2>Releases</h2>
+              <span class="badge" id="releases-badge"></span>
+              <button class="btn btn-small btn-ghost" data-action="new-release">Publish</button>
+            </div>
+            <div class="panel-body flush" id="releases-list"></div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><h2>Project</h2></div>
+            <div class="panel-body" id="project-body"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="drawer-root"></div>
+  <div id="modal-root"></div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

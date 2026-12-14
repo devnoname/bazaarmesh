@@ -1,0 +1,7 @@
+# Model request instrumentation
+
+`agents.model.model_concurrency()` returns a snapshot of active provider HTTP requests grouped by normalized origin. Counts are process-local, not shared across workers or external agent processes, and are not a concurrency limit. Entries disappear when requests finish, fail, or are cancelled. Configuration failures before submission are not counted.
+
+`model_attribution()` scopes non-sensitive identifiers using context variables. Built-in, external and oracle calls attach attribution; nested scopes restore previous values. Only pass identifiers safe for logs. INFO records on `agents.model` include start and completion lines with a correlation ID, origin (not URL path), room and participant identifiers when available, model, concurrency at start, estimated serialized payload bytes, provider-reported token counts when available, HTTP status and duration. The completion record also carries structured `model_*` fields. They exclude prompts, responses and credentials. Logging configuration must expose structured fields if desired. The outcome distinguishes successful parsing, HTTP errors, parsing errors, and transport or cancellation errors. Elapsed time includes response parsing, while concurrency counts only the HTTP request. Deterministic test clients and other providers that bypass `ModelClient` are not instrumented.
+
+Provider URLs must use HTTP(S) without embedded credentials, query or fragment. Credential-free access is allowed only for exact HTTP loopback hostnames. Counters and logs do not persist across restarts.

@@ -1,0 +1,64 @@
+# bazaar mesh — example configuration
+# Copy this file to config.yaml and edit to match your setup.
+# Credentials are always read from the named environment variable; they are never stored in this file.
+
+# Database (SQLite default; PostgreSQL also supported)
+# database_url: sqlite:///./bazaar.db
+
+# Server
+host: 127.0.0.1
+port: 8000
+public_url: http://127.0.0.1:8000
+
+# Directory for workspace data (Git clones, file uploads)
+data_dir: data
+
+# Whether to start the built-in meta, coder and police agents for open rooms
+start_builtin_agents: true
+
+# Default language for agent messages inside rooms (ISO 639-1)
+# default_communication_language: ru
+
+# ──────────────────────────────────────────────
+# Model profiles
+# ──────────────────────────────────────────────
+# Each profile points to one OpenAI-compatible endpoint.
+# api_key_env names the environment variable that holds the API key.
+# Credentials are never stored here or in the database.
+
+model_profiles:
+  # RouteRAI (remote, requires ROUTERAI_KEY in env or .env file)
+  - id: routerai
+    label: RouteRAI DeepSeek
+    provider: openai-compatible
+    model: ~deepseek/deepseek-v4-flash-latest
+    base_url: https://routerai.ru/api/v1
+    api_key_env: ROUTERAI_KEY
+
+  # Local Ollama (no key required)
+  # - id: local
+  #   label: Ollama local
+  #   provider: openai-compatible
+  #   model: llama3
+  #   base_url: http://127.0.0.1:11434/v1
+  #   api_key_env: OLLAMA_API_KEY   # may be empty
+
+# ──────────────────────────────────────────────
+# Built-in agent defaults
+# ──────────────────────────────────────────────
+# profile_id refers to an id above.
+# temperature is passed to the model; prompt_file overrides agents/prompts/{role}.md.
+
+agent_defaults:
+  meta:
+    profile_id: routerai
+    temperature: 0.2
+  coder:
+    profile_id: routerai
+    temperature: 0.2
+  police:
+    profile_id: routerai
+    temperature: 0.2
+  oracle:
+    profile_id: routerai
+    temperature: 0.0

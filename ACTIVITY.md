@@ -1,0 +1,5 @@
+# Runtime activity
+
+`GET /rooms/{task_id}/activity?after=0` requires normal room authentication and returns `epoch` and `activities`. Each activity has a process-local monotonic `seq`, participant ID as `actor`, declared tool `operation`, `phase` (`started`, `finished`, `failed`, or `cancelled`), and UTC `at`. Poll with the last sequence observed; reset the cursor when `epoch` changes. The buffer holds at most 100 entries per room and 256 recently written rooms, so entries can be lost even without a restart. An empty result does not mean an agent is idle.
+
+This is best-effort operational telemetry, not durable events, room noise, or coordination state. It currently observes built-in runtime tool execution in this server process only. External and managed subprocesses and other server workers are not observed. No tool arguments, results, or error messages are included. A started record without a terminal record can result from process termination. Polling the endpoint does not update presence.
